@@ -1,0 +1,62 @@
+name: Fixed-point research
+# Does tiny integer training give the same bits on other CPUs and operating systems?
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/fixed-point-tiny]
+    paths:
+      - research/fixed_point/**
+      - tests/research/**
+      - .github/workflows/fixed-point-research.yml
+
+permissions:
+  contents: read
+
+env:
+  # Weight hash after 2000 steps, batch 32, on an Apple Silicon Mac (CPU and MPS).
+  EXPECTED: 5199c9878dafccd201eb3e40741cc4af6f2bd4ce581f69949d2b07c7f0ac1451
+
+jobs:
+  same-bits:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install NumPy, PyTorch (CPU) and pytest
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy==2.5.3 pytest
+          if [ "$RUNNER_OS" = macOS ]; then
+            python -m pip install torch==2.14.0
+          else
+            python -m pip install torch==2.14.0 --index-url https://download.pytorch.org/whl/cpu
+          fi
+
+      - name: Machine
+        run: python -c "import platform, numpy, torch; print(platform.system(), platform.machine(), platform.processor(), 'numpy', numpy.__version__, 'torch', torch.__version__)"
+
+      - name: Tests
+        run: python -m pytest tests/research -q
+
+      - name: All backends agree here
+        run: python research/fixed_point/tiny_train.py --compare --steps 2000
+
+      - name: Same hash as the Mac
+        run: |
+          got=$(python research/fixed_point/tiny_train.py --backend numpy --steps 2000 | tail -1 | cut -d' ' -f2)
+          echo "expected $EXPECTED"
+          echo "got      $got"
+          [ "$got" = "$EXPECTED" ]
