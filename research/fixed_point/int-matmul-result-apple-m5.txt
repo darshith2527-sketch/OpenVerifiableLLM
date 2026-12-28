@@ -1,0 +1,78 @@
+# python research/fixed_point/int_matmul.py --rows 1024   (and --limb-bits 7 below)
+# Apple M5, 16 GB, macOS 27.3, Python 3.12.14, torch 2.14.0 (PyPI wheel), numpy 2.5.3
+# run 2026-12-28T23:26Z on branch research/integer-matmul (uncommitted)
+
+torch 2.14.0; devices ['cpu', 'mps']; rows 1024; limb bits 8
+'match' means the Q16 output bytes equal the CPU int64 result's bytes.
+
+matmul         device method   match         ms  output sha256
+attn.c_attn    inputs 55c42eb92e9f 70dad0f18461; python spot check ok
+               cpu    int64    yes         90.8  1071ef4944d5fc82
+               cpu    limbs    yes         12.5  1071ef4944d5fc82
+               cpu    float32  -            0.9  172f760d7314162a
+               mps    int64    yes          6.7  1071ef4944d5fc82
+               mps    limbs    yes         12.3  1071ef4944d5fc82
+               mps    float32  -            1.7  172f760d7314162a
+attn q @ k^T   inputs eb87740a0edb df1ecce4c2dc; python spot check ok
+               cpu    int64    yes         35.7  abcb66c63deb25b9
+               cpu    limbs    yes         24.3  abcb66c63deb25b9
+               cpu    float32  -            0.8  13491cab09f81acb
+               mps    int64    yes         11.2  abcb66c63deb25b9
+               mps    limbs    yes         20.4  abcb66c63deb25b9
+               mps    float32  -            0.4  13491cab09f81acb
+attn att @ v   inputs e520dd6ec23b 6535f20c1307; python spot check ok
+               cpu    int64    yes         37.1  2731f65c5a943746
+               cpu    limbs    yes         16.3  2731f65c5a943746
+               cpu    float32  -            1.3  a485aa477813451b
+               mps    int64    yes          4.7  2731f65c5a943746
+               mps    limbs    yes         13.5  2731f65c5a943746
+               mps    float32  -            0.8  a485aa477813451b
+attn.c_proj    inputs 6f13ddf56d41 9d8e16983058; python spot check ok
+               cpu    int64    yes         28.5  8a784ed919e181ef
+               cpu    limbs    yes          4.0  8a784ed919e181ef
+               cpu    float32  -            0.3  e2cdcc603263da10
+               mps    int64    yes          2.3  8a784ed919e181ef
+               mps    limbs    yes          6.6  8a784ed919e181ef
+               mps    float32  -            0.2  e2cdcc603263da10
+mlp.c_fc       inputs f28790be6084 b107038a2f01; python spot check ok
+               cpu    int64    yes        106.1  cbf20a7571066d09
+               cpu    limbs    yes         15.1  cbf20a7571066d09
+               cpu    float32  -            1.0  310fb57dc9be2a2d
+               mps    int64    yes          6.0  cbf20a7571066d09
+               mps    limbs    yes         13.6  cbf20a7571066d09
+               mps    float32  -            0.6  310fb57dc9be2a2d
+mlp.c_proj     inputs dc46bfb8e315 a8fa983d2f99; python spot check ok
+               cpu    int64    yes        113.0  d9190a5bb849e8b4
+               cpu    limbs    yes         16.1  d9190a5bb849e8b4
+               cpu    float32  -            1.2  a7b85158bc24a0f8
+               mps    int64    yes          5.3  d9190a5bb849e8b4
+               mps    limbs    yes         14.4  d9190a5bb849e8b4
+               mps    float32  -            0.7  a7b85158bc24a0f8
+lm_head        inputs f77d6746e850 f169f6eed1c7; python spot check ok
+               cpu    int64    yes       2400.1  681998633ec493d5
+               cpu    limbs    yes        339.3  681998633ec493d5
+               cpu    float32  -           15.7  28c1527ec25d4192
+               mps    int64    yes        178.3  681998633ec493d5
+               mps    limbs    yes        199.4  681998633ec493d5
+               mps    float32  -            8.6  28c1527ec25d4192
+
+exact methods: every output matches on every device
+float32 contrast: outputs differ between devices for 0 of 7 matmuls
+
+# --limb-bits 7, limbs rows only
+               cpu    limbs    yes         11.2  1071ef4944d5fc82
+               mps    limbs    yes          9.6  1071ef4944d5fc82
+               cpu    limbs    yes         23.2  abcb66c63deb25b9
+               mps    limbs    yes         21.2  abcb66c63deb25b9
+               cpu    limbs    yes         19.5  2731f65c5a943746
+               mps    limbs    yes         19.7  2731f65c5a943746
+               cpu    limbs    yes          4.1  8a784ed919e181ef
+               mps    limbs    yes          5.7  8a784ed919e181ef
+               cpu    limbs    yes         13.4  cbf20a7571066d09
+               mps    limbs    yes         12.2  cbf20a7571066d09
+               cpu    limbs    yes         14.2  d9190a5bb849e8b4
+               mps    limbs    yes         14.4  d9190a5bb849e8b4
+               cpu    limbs    yes        239.9  681998633ec493d5
+               mps    limbs    yes        173.3  681998633ec493d5
+exact methods: every output matches on every device
+float32 contrast: outputs differ between devices for 0 of 7 matmuls
