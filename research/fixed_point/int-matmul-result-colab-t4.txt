@@ -1,0 +1,61 @@
+# int_matmul_colab.ipynb on Google Colab, run 2026-12-29 (notebook at commit 25d7e72)
+# Tesla T4 (driver 580.82.07, CUDA 13.0), Intel Xeon @ 2.00GHz (2 vCPUs), Linux-6.6.159+-x86_64-with-glibc2.39, torch 2.14.1+cu130, numpy 2.4.6
+
+torch 2.14.1+cu130; devices ['cpu', 'cuda']; rows 1024; limb bits 8
+GPU Tesla T4; CUDA 13.0
+'match' means the Q16 output bytes equal the CPU int64 result's bytes.
+
+matmul         device method   match         ms  output sha256
+attn.c_attn    inputs 55c42eb92e9f 70dad0f18461; python spot check ok
+               cpu    int64    yes         95.9  1071ef4944d5fc82
+               cpu    limbs    yes        170.4  1071ef4944d5fc82
+               cpu    float32  -           11.5  172f760d7314162a
+               cuda   int64    -              -  not supported: "addmm_cuda" not implemented for 'Long'
+               cuda   limbs    yes          6.1  1071ef4944d5fc82
+               cuda   float32  -            0.4  172f760d7314162a
+attn q @ k^T   inputs eb87740a0edb df1ecce4c2dc; python spot check ok
+               cpu    int64    yes         68.6  abcb66c63deb25b9
+               cpu    limbs    yes        317.6  abcb66c63deb25b9
+               cpu    float32  -            6.9  13491cab09f81acb
+               cuda   int64    -              -  not supported: "baddbmm_cuda" not implemented for 'Long'
+               cuda   limbs    yes         11.3  abcb66c63deb25b9
+               cuda   float32  -            0.3  13491cab09f81acb
+attn att @ v   inputs e520dd6ec23b 6535f20c1307; python spot check ok
+               cpu    int64    yes         45.4  2731f65c5a943746
+               cpu    limbs    yes        180.7  2731f65c5a943746
+               cpu    float32  -           11.7  fced803690356959
+               cuda   int64    -              -  not supported: "baddbmm_cuda" not implemented for 'Long'
+               cuda   limbs    yes          7.7  2731f65c5a943746
+               cuda   float32  -            0.6  a485aa477813451b
+attn.c_proj    inputs 6f13ddf56d41 9d8e16983058; python spot check ok
+               cpu    int64    yes         28.0  8a784ed919e181ef
+               cpu    limbs    yes         40.7  8a784ed919e181ef
+               cpu    float32  -            3.4  e2cdcc603263da10
+               cuda   int64    -              -  not supported: "addmm_cuda" not implemented for 'Long'
+               cuda   limbs    yes          3.5  8a784ed919e181ef
+               cuda   float32  -            0.2  12448777ec22cc91
+mlp.c_fc       inputs f28790be6084 b107038a2f01; python spot check ok
+               cpu    int64    yes        108.9  cbf20a7571066d09
+               cpu    limbs    yes        157.3  cbf20a7571066d09
+               cpu    float32  -           11.3  310fb57dc9be2a2d
+               cuda   int64    -              -  not supported: "addmm_cuda" not implemented for 'Long'
+               cuda   limbs    yes          8.1  cbf20a7571066d09
+               cuda   float32  -            0.6  310fb57dc9be2a2d
+mlp.c_proj     inputs dc46bfb8e315 a8fa983d2f99; python spot check ok
+               cpu    int64    yes        120.9  d9190a5bb849e8b4
+               cpu    limbs    yes        156.3  d9190a5bb849e8b4
+               cpu    float32  -           13.5  1cdedc36e7afdc5a
+               cuda   int64    -              -  not supported: "addmm_cuda" not implemented for 'Long'
+               cuda   limbs    yes          8.6  d9190a5bb849e8b4
+               cuda   float32  -            0.6  38f1c2aeb815b459
+lm_head        inputs f77d6746e850 f169f6eed1c7; python spot check ok
+               cpu    int64    yes       3441.8  681998633ec493d5
+               cpu    limbs    yes       6799.2  681998633ec493d5
+               cpu    float32  -          489.4  28c1527ec25d4192
+               cuda   int64    -              -  not supported: "addmm_cuda" not implemented for 'Long'
+               cuda   limbs    yes        111.4  681998633ec493d5
+               cuda   float32  -            4.9  28c1527ec25d4192
+
+exact methods: every output matches on every device
+float32 contrast: outputs differ between devices for 3 of 7 matmuls
+not supported here: int64 on cuda
