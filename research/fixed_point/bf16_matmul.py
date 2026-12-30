@@ -337,7 +337,10 @@ def main() -> int:
     ap.add_argument("--repeat", type=int, default=2)
     ap.add_argument("--exact-ops", help="path to yashasl's exact_ops.py, to compare with its output")
     ap.add_argument("--compile", action="store_true", help="also run the torch.compile versions")
+    ap.add_argument("--methods", help="comma-separated: int64, limbs, tc-int8, tc-fp16 (default: what the device supports)")
+    ap.add_argument("--ref-gpu", action="store_true", help="also time exact_ops.py on each GPU and check its bytes")
     args = ap.parse_args()
+    import tc_matmul as tc
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.set_float32_matmul_precision("highest")
     devices = args.devices.split(",")
@@ -363,12 +366,21 @@ def main() -> int:
         for dev in devices:
             ad, bd = a.to(dev), b.to(dev)
             bdias = bias.to(dev) if bias is not None else None
-            backends = ["limbs"] if dev.startswith("cuda") else ["int64", "limbs"]
+            if args.methods:
+                backends = args.methods.split(",")
+            elif dev.startswith("cuda"):
+                backends = ["limbs", "tc-int8", "tc-fp16"]  # CUDA has no int64 matmul
+            else:
+                backends = ["int64", "limbs", "tc-int8"]
             if args.compile:
                 backends += [f"{b}+c" for b in backends]
             for backend in backends:
                 be, fz = backend.removesuffix("+c"), backend.endswith("+c")
-                if bias is None:
+                if be.startswith("tc-") and bias is None:
+                    fn = lambda ad=ad, bd=bd, be=be, fz=fz: tc.tc_matmul(ad, bd, be[3:], fz)  # noqa: E731
+                elif be.startswith("tc-"):
+                    fn = lambda ad=ad, bd=bd, bb=bdias, be=be, fz=fz: tc.tc_linear(ad, bd.T, bb, be[3:], fz)  # noqa: E731
+                elif bias is None:
                     fn = lambda ad=ad, bd=bd, be=be, fz=fz: bf16_matmul(ad, bd, be, fuse=fz)  # noqa: E731
                 else:
                     fn = lambda ad=ad, bd=bd, bb=bdias, be=be, fz=fz: bf16_linear(ad, bd.T, bb, be, fz)  # noqa: E731
@@ -384,6 +396,14 @@ def main() -> int:
                     spot = spot_check(a, b, out, bias=bias)
                     ok &= spot
                     print(f"{'':14} python fractions spot check: {'ok' if spot else 'FAILED'}")
+            if ref_mod is not None and args.ref_gpu and dev != "cpu":
+                try:
+                    rg, ms = timed(lambda ad=ad, bd=bd, bb=bdias: reference(ref_mod, ad, bd, bb), dev, args.repeat)
+                    same = torch.equal(rg.cpu().view(torch.int16), ref.view(torch.int16))
+                    ok &= same
+                    print(f"{'':14} {dev:6} {'exact_ops':9} {'yes' if same else 'NO':11} {ms:9.1f}  {digest(rg)[:16]}")
+                except (RuntimeError, TypeError) as err:
+                    print(f"{'':14} {dev:6} {'exact_ops':9} {'-':11} {'-':>9}  can't run here: {str(err).splitlines()[0][:50]}")
             # The ordinary bfloat16 matmul, for contrast and speed.
             plain = (lambda ad=ad, bd=bd: ad @ bd) if bias is None else (lambda ad=ad, bd=bd, bb=bdias: ad @ bd + bb)
             out, ms = timed(plain, dev, args.repeat)
