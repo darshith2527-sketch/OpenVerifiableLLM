@@ -7,13 +7,13 @@ but the integer products run as int8 or fp16 matmuls, which GPUs run on tensor c
      integer matrix times a power of two.
   2. Each integer is split into signed base-256 digits in [-128, 127]: x = sum(d_i * 256**i).
      Every digit fits in int8 and, exactly, in fp16.
-  3. Every digit pair is one matmul with exact sums:
+  3. Every digit pair is a matmul with exact sums (all pairs at once, as one stacked matmul):
        int8: torch._int_mm, int8 x int8 summed in int32. |sum| <= K * 2**14 < 2**31 for
              K < 2**17, so it never overflows.
        fp16: torch.mm(..., out_dtype=float32) on CUDA: fp16 products (exact) summed in float32,
              over chunks of K short enough that every partial sum stays below 2**24, where
              float32 holds every integer exactly.
-  4. Digit pairs with the same weight 256**(i+j) are added in int64, then everything goes
+  4. Digit pairs with the same weight 256**(i+j) are added in int32, then everything goes
      through bf16_matmul's multi-word accumulator and integer rounding.
 
 On a CPU or Apple GPU the same digit matmuls run as int32 or float32 matmuls (same values,
@@ -49,48 +49,61 @@ def _pad(t: torch.Tensor, rows: int, cols: int) -> torch.Tensor:
     return torch.nn.functional.pad(t, (0, cols - t.shape[1], 0, rows - t.shape[0]))
 
 
+DIGIT_MAX = 128  # |digit| <= 128, so |digit product| <= 2**14
+
+
 def int8_mm(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
-    """a @ b for 2-D int8 a and b, exactly, as int64."""
-    if a.shape[1] >= 1 << 17:
+    """a @ b for 2-D int8 a and b, exactly, as int32 (|sum| <= K * 2**14 < 2**31)."""
+    if a.shape[1] * DIGIT_MAX**2 >= 1 << 31:
         raise OverflowError("K too large for int32 sums")
     if a.device.type == "cuda":
         # _int_mm on CUDA needs rows > 16 and K, N multiples of 8; zero padding adds nothing.
         m, k, n = a.shape[0], a.shape[1], b.shape[1]
         m2, k2, n2 = max(m, 32), -(-k // 8) * 8, -(-n // 8) * 8
-        out = torch._int_mm(_pad(a, m2, k2), _pad(b, k2, n2))
-        return out[:m, :n].to(torch.int64)
+        return torch._int_mm(_pad(a, m2, k2), _pad(b, k2, n2))[:m, :n]
     if a.device.type == "cpu":
-        return torch._int_mm(a, b).to(torch.int64)
-    return (a.to(torch.int32) @ b.to(torch.int32)).to(torch.int64)
+        return torch._int_mm(a, b)
+    return a.to(torch.int32) @ b.to(torch.int32)
 
 
 def fp16_mm(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
-    """a @ b for 2-D int8-valued a and b, exactly, as int64, using fp16 matmuls with float32
-    sums on CUDA (float32 matmuls elsewhere)."""
-    k = a.shape[1]
-    term = int(a.abs().max()) * int(b.abs().max())
-    if term == 0:
-        return torch.zeros(a.shape[0], b.shape[1], dtype=torch.int64, device=a.device)
-    chunk = max(1, EXACT_F32 // term)  # chunk * term <= 2**24 bounds every partial sum
+    """a @ b for 2-D int8-valued a and b, exactly, as int32, using fp16 matmuls with float32
+    sums on CUDA (float32 matmuls elsewhere). Each chunk of K adds at most 2**24 / 2**14
+    products, so every partial sum is an integer below 2**24, exact in float32."""
+    if a.shape[1] * DIGIT_MAX**2 >= 1 << 31:
+        raise OverflowError("K too large for int32 sums")
+    chunk = EXACT_F32 // DIGIT_MAX**2
     total = None
-    for k0 in range(0, k, chunk):
+    for k0 in range(0, a.shape[1], chunk):
         ac, bc = a[:, k0:k0 + chunk], b[k0:k0 + chunk]
         if a.device.type == "cuda":
             part = torch.mm(ac.half(), bc.half(), out_dtype=torch.float32)
         else:
             part = ac.float() @ bc.float()
-        part = part.to(torch.int64)
+        part = part.to(torch.int32)
         total = part if total is None else total + part
     return total
 
 
 def _digit_sums(da, db, mm):
-    """For one batch element: S[d] = sum over i + j == d of da[i] @ db[j], in int64."""
-    sums = [None] * (len(da) + len(db) - 1)
-    for i, ai in enumerate(da):
-        for j, bj in enumerate(db):
-            p = mm(ai, bj)
-            sums[i + j] = p if sums[i + j] is None else sums[i + j] + p
+    """For 2-D digit matrices: S[d] = sum over i + j == d of da[i] @ db[j], as int32.
+
+    All digit products come from one stacked matmul: [da[0]; da[1]; ...] @ [db[0], db[1], ...]
+    gives block (i, j) = da[i] @ db[j]. One large matmul uses tensor cores far better than
+    dozens of small ones. A sum S[d] has at most min(len(da), len(db)) blocks, each below
+    K * 2**14 in size, which stays below 2**31 (checked)."""
+    la, lb = len(da), len(db)
+    m, k, n = da[0].shape[0], da[0].shape[1], db[0].shape[1]
+    if min(la, lb) * k * DIGIT_MAX**2 >= 1 << 31:
+        raise OverflowError("digit sums would overflow int32")
+    blocks = mm(torch.cat(da, 0), torch.cat(db, 1)).view(la, m, lb, n)
+    sums = []
+    for d in range(la + lb - 1):
+        s = None
+        for i in range(max(0, d - lb + 1), min(la, d + 1)):
+            t = blocks[i, :, d - i, :]
+            s = t if s is None else s + t
+        sums.append(s)
     return sums
 
 
@@ -120,7 +133,7 @@ def tc_matmul(a: torch.Tensor, b: torch.Tensor, kind: str = "int8", fuse: bool =
             db = digits(ib)
             per_batch = [_digit_sums([d[z] for d in da], [d[z] for d in db], mm) for z in range(out_shape[0])]
             for d in range(len(da) + len(db) - 1):
-                ps.append(torch.stack([s[d] for s in per_batch]))
+                ps.append(torch.stack([s[d] for s in per_batch]).to(torch.int64))
                 shifts.append(8 * d + ea + eb - base)
     n_words = max(shifts) // bm.WORD + 4
     finish = bm._finish

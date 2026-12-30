@@ -1,75 +1,75 @@
-# python research/fixed_point/bf16_matmul.py --devices mps --rows 1024 --repeat 2 --compile --exact-ops exact_ops.py
-# exact_ops.py: yashasl/OpenVerifiableLLM research/exact-cpu-gpu at c472e6d (identical to d475e05)
-# Apple M5, 16 GB, macOS 27.3, torch 2.14.0, numpy 2.5.3; run 2026-12-30T16:31Z, uncommitted
-# int64 / limbs: plain; +c: accumulation and rounding through torch.compile
+# python research/fixed_point/bf16_matmul.py --devices mps --rows 1024 --repeat 2 --compile --methods int64,tc-int8 --exact-ops exact_ops.py
+# exact_ops.py: yashasl/OpenVerifiableLLM research/exact-cpu-gpu at c472e6d
+# Apple M5, 16 GB, macOS 27.3, torch 2.14.0; run 2026-12-30T16:58Z. Inputs from float64 torch.randn (same on x86 and ARM).
+# The Mac has no int8 tensor cores: tc-int8 runs its digit matmuls as int32 matmuls here.
 
 torch 2.14.0; devices ['mps']; rows 1024
 'same' means equal bfloat16 output bytes. Reference: exact_ops.py on the CPU (float64).
 
 matmul         device method    same as ref        ms  output sha256
-attn.c_attn    inputs 2206ba0033ff 4d189cea35ea; exact_ops.py on cpu 12 ms, e863aefa8a8a3ac8
-               mps    int64     yes              52.8  e863aefa8a8a3ac8
+attn.c_attn    inputs 6def2122617b 988c0b8dc2a9; exact_ops.py on cpu 16 ms, f20d5a3edcb77b7a
+               mps    int64     yes              71.6  f20d5a3edcb77b7a
                python fractions spot check: ok
-               mps    limbs     yes              94.7  e863aefa8a8a3ac8
-               mps    int64+c   yes              27.0  e863aefa8a8a3ac8
-               mps    limbs+c   yes              67.4  e863aefa8a8a3ac8
-               mps    plain     no                0.3  4ab9dd3402496cc9
-attn.c_proj    inputs aed907cc58a8 aab7eeba78ca; exact_ops.py on cpu 5 ms, e199290e21624a3a
-               mps    int64     yes              20.4  e199290e21624a3a
+               mps    tc-int8   yes             106.1  f20d5a3edcb77b7a
+               mps    int64+c   yes              38.1  f20d5a3edcb77b7a
+               mps    tc-int8+c yes              59.0  f20d5a3edcb77b7a
+               mps    plain     no                0.4  e64760f3ed5ad032
+attn.c_proj    inputs b54efd2a20d8 0a95c18bd348; exact_ops.py on cpu 6 ms, a7d41437315456be
+               mps    int64     yes              26.1  a7d41437315456be
                python fractions spot check: ok
-               mps    limbs     yes              50.4  e199290e21624a3a
-               mps    int64+c   yes              12.9  e199290e21624a3a
-               mps    limbs+c   yes              40.1  e199290e21624a3a
-               mps    plain     no                0.2  b743c6d343281d14
-mlp.c_fc       inputs 491315edcfb9 6dd71c6d7154; exact_ops.py on cpu 16 ms, 84910d8c8976674d
-               mps    int64     yes              68.8  84910d8c8976674d
+               mps    tc-int8   yes              39.1  a7d41437315456be
+               mps    int64+c   yes              19.2  a7d41437315456be
+               mps    tc-int8+c yes              28.0  a7d41437315456be
+               mps    plain     no                0.2  4ae23bb5892fe0cf
+mlp.c_fc       inputs 647be5bd3876 784babf39b28; exact_ops.py on cpu 21 ms, 064a73026a5fbfbd
+               mps    int64     yes              96.6  064a73026a5fbfbd
                python fractions spot check: ok
-               mps    limbs     yes             120.6  84910d8c8976674d
-               mps    int64+c   yes              29.8  84910d8c8976674d
-               mps    limbs+c   yes              83.2  84910d8c8976674d
-               mps    plain     no                0.4  6f98569460d6ff54
-mlp.c_proj     inputs 160f36b812f5 01b0067153c8; exact_ops.py on cpu 11 ms, e2d194dd2c871eeb
-               mps    int64     yes              44.4  e2d194dd2c871eeb
+               mps    tc-int8   yes             144.1  064a73026a5fbfbd
+               mps    int64+c   yes              41.6  064a73026a5fbfbd
+               mps    tc-int8+c yes              69.0  064a73026a5fbfbd
+               mps    plain     no                0.4  7fad7139ee3f9244
+mlp.c_proj     inputs a5bb5e20d4bc 6b4335f4d8b8; exact_ops.py on cpu 14 ms, 245cb5845b511dd3
+               mps    int64     yes              60.1  245cb5845b511dd3
                python fractions spot check: ok
-               mps    limbs     yes             109.4  e2d194dd2c871eeb
-               mps    int64+c   yes              36.8  e2d194dd2c871eeb
-               mps    limbs+c   yes             102.4  e2d194dd2c871eeb
-               mps    plain     no                0.2  ad88ee3eda39f0c3
-lm_head        inputs 955a892ac4db 9465389e1b26; exact_ops.py on cpu 290 ms, 7877cd3eb7f7a1df
-               mps    int64     yes            1431.8  7877cd3eb7f7a1df
+               mps    tc-int8   yes             108.9  245cb5845b511dd3
+               mps    int64+c   yes              51.5  245cb5845b511dd3
+               mps    tc-int8+c yes              98.6  245cb5845b511dd3
+               mps    plain     no                0.3  172c3c4454ba9b47
+lm_head        inputs 03318a500a06 69faeb578074; exact_ops.py on cpu 688 ms, f0d56968c96168dd
+               mps    int64     yes            1892.7  f0d56968c96168dd
                python fractions spot check: ok
-               mps    limbs     yes            2327.1  7877cd3eb7f7a1df
-               mps    int64+c   yes             523.2  7877cd3eb7f7a1df
-               mps    limbs+c   yes            1517.6  7877cd3eb7f7a1df
-               mps    plain     no                1.7  35bb004d41ff9d4f
-attn q @ k^T   inputs fca78054c7c0 d7809c540475; exact_ops.py on cpu 69 ms, 2ebcaee2051bdc3e
-               mps    int64     yes              95.1  2ebcaee2051bdc3e
+               mps    tc-int8   yes            2926.3  f0d56968c96168dd
+               mps    int64+c   yes             682.2  f0d56968c96168dd
+               mps    tc-int8+c yes            1461.1  f0d56968c96168dd
+               mps    plain     no                2.5  f58c8adddb7f1eb1
+attn q @ k^T   inputs b33318a9486b c878426d8a3f; exact_ops.py on cpu 20 ms, 23a7c233c21ea51f
+               mps    int64     yes             137.5  23a7c233c21ea51f
                python fractions spot check: ok
-               mps    limbs     yes             162.9  2ebcaee2051bdc3e
-               mps    int64+c   yes              21.1  2ebcaee2051bdc3e
-               mps    limbs+c   yes              95.5  2ebcaee2051bdc3e
-               mps    plain     no                0.2  487b1853551cdf27
-attn att @ v   inputs a37929c05d25 658a8daf9b24; exact_ops.py on cpu 9 ms, 212738cc00e8b581
-               mps    int64     yes              30.5  212738cc00e8b581
+               mps    tc-int8   yes             183.7  23a7c233c21ea51f
+               mps    int64+c   yes              22.3  23a7c233c21ea51f
+               mps    tc-int8+c yes              40.3  23a7c233c21ea51f
+               mps    plain     no                0.2  cad6450648a42087
+attn att @ v   inputs b861d91f8c48 286707e140cb; exact_ops.py on cpu 11 ms, a1fbe86358947df6
+               mps    int64     yes              41.9  a1fbe86358947df6
                python fractions spot check: ok
-               mps    limbs     yes              64.5  212738cc00e8b581
-               mps    int64+c   yes              25.1  212738cc00e8b581
-               mps    limbs+c   yes              58.6  212738cc00e8b581
-               mps    plain     no                0.2  d7fb325de443f778
-c_attn grad_x  inputs 8b93ec3d1ab8 58b3bf00cfa2; exact_ops.py on cpu 9 ms, e7cb8f84509f3df9
-               mps    int64     yes              36.3  e7cb8f84509f3df9
+               mps    tc-int8   yes              66.5  a1fbe86358947df6
+               mps    int64+c   yes              33.4  a1fbe86358947df6
+               mps    tc-int8+c yes              53.1  a1fbe86358947df6
+               mps    plain     no                0.2  0ba33b02a6d01059
+c_attn grad_x  inputs 6674a98fb232 318c7b29b0ff; exact_ops.py on cpu 11 ms, 8c73116f69c3b1e7
+               mps    int64     yes              47.4  8c73116f69c3b1e7
                python fractions spot check: ok
-               mps    limbs     yes              92.0  e7cb8f84509f3df9
-               mps    int64+c   yes              34.1  e7cb8f84509f3df9
-               mps    limbs+c   yes              84.8  e7cb8f84509f3df9
-               mps    plain     no                0.2  473fad34a19a7eee
-c_attn grad_w  inputs df7a6efef09a 2206ba0033ff; exact_ops.py on cpu 8 ms, 7378a441908e0c47
-               mps    int64     yes              37.3  7378a441908e0c47
+               mps    tc-int8   yes              87.4  8c73116f69c3b1e7
+               mps    int64+c   yes              40.6  8c73116f69c3b1e7
+               mps    tc-int8+c yes              74.8  8c73116f69c3b1e7
+               mps    plain     no                0.2  fdbaadc73663b692
+c_attn grad_w  inputs 55e618eacf8c 6def2122617b; exact_ops.py on cpu 9 ms, 8d0964cc58116d69
+               mps    int64     yes              50.9  8d0964cc58116d69
                python fractions spot check: ok
-               mps    limbs     yes              91.4  7378a441908e0c47
-               mps    int64+c   yes              30.4  7378a441908e0c47
-               mps    limbs+c   yes              82.3  7378a441908e0c47
-               mps    plain     no                0.2  ec408ba94a156f91
+               mps    tc-int8   yes              89.8  8d0964cc58116d69
+               mps    int64+c   yes              37.7  8d0964cc58116d69
+               mps    tc-int8+c yes              71.6  8d0964cc58116d69
+               mps    plain     no                0.2  860203e36f641e0a
 
 exact method: every output equals exact_ops.py's
 plain bfloat16 matmul: outputs differ between devices for 0 of 9

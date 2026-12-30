@@ -285,10 +285,12 @@ def model_cases(rows: int, seed: int = SEED):
     d, heads, hidden, vocab, ctx = 384, 6, 1536, 32000, 512
     seqs = max(1, rows // ctx)
 
+    # float64 on purpose: float32 torch.randn on the CPU gives different values on x86 and
+    # ARM (seen on Colab vs an Apple M5); the float64 path matched on both.
     def rnd(*shape, scale=1.0):
-        return (torch.randn(*shape, generator=g) * scale).to(BF16)
+        return (torch.randn(*shape, generator=g, dtype=torch.float64) * scale).to(BF16)
 
-    att = torch.softmax(torch.randn(seqs * heads, ctx, ctx, generator=g), -1).to(BF16)
+    att = torch.softmax(torch.randn(seqs * heads, ctx, ctx, generator=g, dtype=torch.float64), -1).to(BF16)
     cases = []
     for name, k, n in (("attn.c_attn", d, 3 * d), ("attn.c_proj", d, d), ("mlp.c_fc", d, hidden), ("mlp.c_proj", hidden, d)):
         cases.append((name, rnd(rows, k), rnd(n, k, scale=0.02).T, rnd(n, scale=0.02)))
