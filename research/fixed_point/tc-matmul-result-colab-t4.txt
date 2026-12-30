@@ -1,10 +1,10 @@
-# tc_matmul_colab.ipynb on Google Colab, run 2026-12-30 (code at 0d1301b)
+# tc_matmul_colab.ipynb on Google Colab, run 2026-12-30 (code at 40e7a9a)
 # Tesla T4, CUDA 13.0, torch 2.14.1+cu130; exact_ops.py: yashasl research/exact-cpu-gpu at c472e6d
-# Note: the inputs differ from the Apple M5 run (float32 torch.randn on the CPU is not the same on x86 and ARM), so only the comparisons within this machine apply.
+# Inputs and exact outputs equal the Apple M5 run (bf16-matmul-result-apple-m5.txt) for all 9 matmuls.
 
 ## tests
 ...........s..s..........s..........s...s....                            [100%]
-40 passed, 5 skipped in 39.15s
+40 passed, 5 skipped in 10.56s
 
 ## benchmark (python bf16_matmul.py --devices cuda --rows 1024 --repeat 3 --ref-gpu --exact-ops exact_ops.py)
 torch 2.14.1+cu130; devices ['cuda']; rows 1024
@@ -12,69 +12,69 @@ GPU Tesla T4; CUDA 13.0
 'same' means equal bfloat16 output bytes. Reference: exact_ops.py on the CPU (float64).
 
 matmul         device method    same as ref        ms  output sha256
-attn.c_attn    inputs 0cc00f84bc46 206ef11ac352; exact_ops.py on cpu 162 ms, c7c9b1171bed34c5
-               cuda   limbs     yes              60.5  c7c9b1171bed34c5
+attn.c_attn    inputs 6def2122617b 988c0b8dc2a9; exact_ops.py on cpu 129 ms, f20d5a3edcb77b7a
+               cuda   limbs     yes              61.6  f20d5a3edcb77b7a
                python fractions spot check: ok
-               cuda   tc-int8   yes              30.3  c7c9b1171bed34c5
-               cuda   tc-fp16   yes              33.0  c7c9b1171bed34c5
-               cuda   exact_ops yes              10.9  c7c9b1171bed34c5
-               cuda   plain     no                0.3  2b69cbcdb5ba8987
-attn.c_proj    inputs 483bb809a70a 41bdc5a57ba1; exact_ops.py on cpu 46 ms, a45a92d25fce0390
-               cuda   limbs     yes              25.2  a45a92d25fce0390
+               cuda   tc-int8   yes              28.5  f20d5a3edcb77b7a
+               cuda   tc-fp16   yes              29.0  f20d5a3edcb77b7a
+               cuda   exact_ops yes              10.7  f20d5a3edcb77b7a
+               cuda   plain     no                0.3  27186dfa5a11b4e3
+attn.c_proj    inputs b54efd2a20d8 0a95c18bd348; exact_ops.py on cpu 45 ms, a7d41437315456be
+               cuda   limbs     yes              22.8  a7d41437315456be
                python fractions spot check: ok
-               cuda   tc-int8   yes              12.9  a45a92d25fce0390
-               cuda   tc-fp16   yes              17.3  a45a92d25fce0390
-               cuda   exact_ops yes               4.3  a45a92d25fce0390
-               cuda   plain     no                0.1  a126117d52343f3e
-mlp.c_fc       inputs 65143629b5e4 caee04e8f1f1; exact_ops.py on cpu 195 ms, dbdf9bcde56c4d3f
-               cuda   limbs     yes              65.0  dbdf9bcde56c4d3f
+               cuda   tc-int8   yes              10.9  a7d41437315456be
+               cuda   tc-fp16   yes              11.1  a7d41437315456be
+               cuda   exact_ops yes               4.2  a7d41437315456be
+               cuda   plain     no                0.1  36f8f09c390db57e
+mlp.c_fc       inputs 647be5bd3876 784babf39b28; exact_ops.py on cpu 167 ms, 064a73026a5fbfbd
+               cuda   limbs     yes              65.0  064a73026a5fbfbd
                python fractions spot check: ok
-               cuda   tc-int8   yes              39.4  dbdf9bcde56c4d3f
-               cuda   tc-fp16   yes              44.2  dbdf9bcde56c4d3f
-               cuda   exact_ops yes              14.0  dbdf9bcde56c4d3f
-               cuda   plain     no                0.4  48c5990c840373b0
-mlp.c_proj     inputs c4bdfafffea3 bb1dfdfbae44; exact_ops.py on cpu 213 ms, a8bdefa569269a27
-               cuda   limbs     yes              60.2  a8bdefa569269a27
+               cuda   tc-int8   yes              37.0  064a73026a5fbfbd
+               cuda   tc-fp16   yes              38.1  064a73026a5fbfbd
+               cuda   exact_ops yes              13.5  064a73026a5fbfbd
+               cuda   plain     no                0.3  609798a1d696ed60
+mlp.c_proj     inputs a5bb5e20d4bc 6b4335f4d8b8; exact_ops.py on cpu 106 ms, 245cb5845b511dd3
+               cuda   limbs     yes              51.2  245cb5845b511dd3
                python fractions spot check: ok
-               cuda   tc-int8   yes              24.2  a8bdefa569269a27
-               cuda   tc-fp16   yes              33.1  a8bdefa569269a27
-               cuda   exact_ops yes              14.6  a8bdefa569269a27
-               cuda   plain     no                0.4  665b1455b18b8ebc
-lm_head        inputs 4f5dba0a81c1 928222603ba2; exact_ops.py on cpu 4856 ms, f1111e7a76825919
-               cuda   limbs     yes            1244.4  f1111e7a76825919
+               cuda   tc-int8   yes              20.1  245cb5845b511dd3
+               cuda   tc-fp16   yes              20.8  245cb5845b511dd3
+               cuda   exact_ops yes              14.1  245cb5845b511dd3
+               cuda   plain     no                0.3  877d8e81dcf36df0
+lm_head        inputs 03318a500a06 69faeb578074; exact_ops.py on cpu 4783 ms, f0d56968c96168dd
+               cuda   limbs     yes            1227.3  f0d56968c96168dd
                python fractions spot check: ok
-               cuda   tc-int8   yes             824.7  f1111e7a76825919
-               cuda   tc-fp16   yes             859.4  f1111e7a76825919
-               cuda   exact_ops yes             247.4  f1111e7a76825919
-               cuda   plain     no                6.2  b60c616b5737f540
-attn q @ k^T   inputs 21422bbcc915 abad37c8d0df; exact_ops.py on cpu 203 ms, 012c3459a628c104
-               cuda   limbs     yes              88.4  012c3459a628c104
+               cuda   tc-int8   yes             768.9  f0d56968c96168dd
+               cuda   tc-fp16   yes             790.1  f0d56968c96168dd
+               cuda   exact_ops yes             246.8  f0d56968c96168dd
+               cuda   plain     no                6.2  64a7627a98c6cb58
+attn q @ k^T   inputs b33318a9486b c878426d8a3f; exact_ops.py on cpu 203 ms, 23a7c233c21ea51f
+               cuda   limbs     yes              89.7  23a7c233c21ea51f
                python fractions spot check: ok
-               cuda   tc-int8   yes              83.6  012c3459a628c104
-               cuda   tc-fp16   yes              99.1  012c3459a628c104
-               cuda   exact_ops yes               7.8  012c3459a628c104
-               cuda   plain     no                0.2  2abe284311a672ea
-attn att @ v   inputs f7c66c61c709 8c74800585ef; exact_ops.py on cpu 108 ms, 827e9d13fd74ab41
-               cuda   limbs     yes              33.3  827e9d13fd74ab41
+               cuda   tc-int8   yes              67.5  23a7c233c21ea51f
+               cuda   tc-fp16   yes              67.9  23a7c233c21ea51f
+               cuda   exact_ops yes               7.8  23a7c233c21ea51f
+               cuda   plain     no                0.1  3cd6216472049675
+attn att @ v   inputs b861d91f8c48 286707e140cb; exact_ops.py on cpu 103 ms, a1fbe86358947df6
+               cuda   limbs     yes              33.6  a1fbe86358947df6
                python fractions spot check: ok
-               cuda   tc-int8   yes              35.8  827e9d13fd74ab41
-               cuda   tc-fp16   yes              51.6  827e9d13fd74ab41
-               cuda   exact_ops yes               5.9  827e9d13fd74ab41
-               cuda   plain     no                0.1  e1e28bddc9df1899
-c_attn grad_x  inputs 634d8bff64a4 a425e652acee; exact_ops.py on cpu 60 ms, ed06e02ad36e2094
-               cuda   limbs     yes              46.3  ed06e02ad36e2094
+               cuda   tc-int8   yes              24.4  a1fbe86358947df6
+               cuda   tc-fp16   yes              24.7  a1fbe86358947df6
+               cuda   exact_ops yes               5.9  a1fbe86358947df6
+               cuda   plain     no                0.1  d60a33d25153b0ca
+c_attn grad_x  inputs 6674a98fb232 318c7b29b0ff; exact_ops.py on cpu 59 ms, 8c73116f69c3b1e7
+               cuda   limbs     yes              45.7  8c73116f69c3b1e7
                python fractions spot check: ok
-               cuda   tc-int8   yes              17.8  ed06e02ad36e2094
-               cuda   tc-fp16   yes              21.0  ed06e02ad36e2094
-               cuda   exact_ops yes              10.2  ed06e02ad36e2094
-               cuda   plain     no                0.3  27a957ae1597f009
-c_attn grad_w  inputs 29b5560dae08 0cc00f84bc46; exact_ops.py on cpu 60 ms, bb7481cff729e627
-               cuda   limbs     yes              47.5  bb7481cff729e627
+               cuda   tc-int8   yes              16.6  8c73116f69c3b1e7
+               cuda   tc-fp16   yes              17.5  8c73116f69c3b1e7
+               cuda   exact_ops yes              10.1  8c73116f69c3b1e7
+               cuda   plain     no                0.3  dd6d782c64d2edec
+c_attn grad_w  inputs 55e618eacf8c 6def2122617b; exact_ops.py on cpu 61 ms, 8d0964cc58116d69
+               cuda   limbs     yes              47.4  8d0964cc58116d69
                python fractions spot check: ok
-               cuda   tc-int8   yes              19.0  bb7481cff729e627
-               cuda   tc-fp16   yes              21.1  bb7481cff729e627
-               cuda   exact_ops yes               9.3  bb7481cff729e627
-               cuda   plain     no                0.3  57f3e0f0c1d03c06
+               cuda   tc-int8   yes              17.6  8d0964cc58116d69
+               cuda   tc-fp16   yes              17.8  8d0964cc58116d69
+               cuda   exact_ops yes               9.2  8d0964cc58116d69
+               cuda   plain     no                0.3  eaaaf00fb6ab0783
 
 exact method: every output equals exact_ops.py's
 plain bfloat16 matmul: outputs differ between devices for 0 of 9
@@ -85,69 +85,69 @@ GPU Tesla T4; CUDA 13.0
 'same' means equal bfloat16 output bytes. Reference: exact_ops.py on the CPU (float64).
 
 matmul         device method    same as ref        ms  output sha256
-attn.c_attn    inputs 0cc00f84bc46 206ef11ac352; exact_ops.py on cpu 204 ms, c7c9b1171bed34c5
-               cuda   tc-int8   yes              32.6  c7c9b1171bed34c5
+attn.c_attn    inputs 6def2122617b 988c0b8dc2a9; exact_ops.py on cpu 123 ms, f20d5a3edcb77b7a
+               cuda   tc-int8   yes              29.9  f20d5a3edcb77b7a
                python fractions spot check: ok
-               cuda   tc-fp16   yes              34.6  c7c9b1171bed34c5
-               cuda   tc-int8+c yes              10.9  c7c9b1171bed34c5
-               cuda   tc-fp16+c yes              14.9  c7c9b1171bed34c5
-               cuda   plain     no                0.7  2b69cbcdb5ba8987
-attn.c_proj    inputs 483bb809a70a 41bdc5a57ba1; exact_ops.py on cpu 64 ms, a45a92d25fce0390
-               cuda   tc-int8   yes              14.5  a45a92d25fce0390
+               cuda   tc-fp16   yes              29.9  f20d5a3edcb77b7a
+               cuda   tc-int8+c yes               8.5  f20d5a3edcb77b7a
+               cuda   tc-fp16+c yes               9.6  f20d5a3edcb77b7a
+               cuda   plain     no                0.7  27186dfa5a11b4e3
+attn.c_proj    inputs b54efd2a20d8 0a95c18bd348; exact_ops.py on cpu 41 ms, a7d41437315456be
+               cuda   tc-int8   yes              11.6  a7d41437315456be
                python fractions spot check: ok
-               cuda   tc-fp16   yes              18.4  a45a92d25fce0390
-               cuda   tc-int8+c yes               8.0  a45a92d25fce0390
-               cuda   tc-fp16+c yes              11.9  a45a92d25fce0390
-               cuda   plain     no                0.3  a126117d52343f3e
-mlp.c_fc       inputs 65143629b5e4 caee04e8f1f1; exact_ops.py on cpu 194 ms, dbdf9bcde56c4d3f
-               cuda   tc-int8   yes              41.2  dbdf9bcde56c4d3f
+               cuda   tc-fp16   yes              14.4  a7d41437315456be
+               cuda   tc-int8+c yes               6.1  a7d41437315456be
+               cuda   tc-fp16+c yes               5.8  a7d41437315456be
+               cuda   plain     no                0.3  36f8f09c390db57e
+mlp.c_fc       inputs 647be5bd3876 784babf39b28; exact_ops.py on cpu 169 ms, 064a73026a5fbfbd
+               cuda   tc-int8   yes              38.7  064a73026a5fbfbd
                python fractions spot check: ok
-               cuda   tc-fp16   yes              43.5  dbdf9bcde56c4d3f
-               cuda   tc-int8+c yes              13.2  dbdf9bcde56c4d3f
-               cuda   tc-fp16+c yes              17.5  dbdf9bcde56c4d3f
-               cuda   plain     no                0.9  48c5990c840373b0
-mlp.c_proj     inputs c4bdfafffea3 bb1dfdfbae44; exact_ops.py on cpu 130 ms, a8bdefa569269a27
-               cuda   tc-int8   yes              26.2  a8bdefa569269a27
+               cuda   tc-fp16   yes              38.5  064a73026a5fbfbd
+               cuda   tc-int8+c yes              10.4  064a73026a5fbfbd
+               cuda   tc-fp16+c yes              12.4  064a73026a5fbfbd
+               cuda   plain     no                0.9  609798a1d696ed60
+mlp.c_proj     inputs a5bb5e20d4bc 6b4335f4d8b8; exact_ops.py on cpu 121 ms, 245cb5845b511dd3
+               cuda   tc-int8   yes              20.7  245cb5845b511dd3
                python fractions spot check: ok
-               cuda   tc-fp16   yes              31.4  a8bdefa569269a27
-               cuda   tc-int8+c yes              21.0  a8bdefa569269a27
-               cuda   tc-fp16+c yes              25.7  a8bdefa569269a27
-               cuda   plain     no                0.5  665b1455b18b8ebc
-lm_head        inputs 4f5dba0a81c1 928222603ba2; exact_ops.py on cpu 3700 ms, f1111e7a76825919
-               cuda   tc-int8   yes             819.2  f1111e7a76825919
+               cuda   tc-fp16   yes              21.5  245cb5845b511dd3
+               cuda   tc-int8+c yes              16.7  245cb5845b511dd3
+               cuda   tc-fp16+c yes              18.3  245cb5845b511dd3
+               cuda   plain     no                0.9  877d8e81dcf36df0
+lm_head        inputs 03318a500a06 69faeb578074; exact_ops.py on cpu 3697 ms, f0d56968c96168dd
+               cuda   tc-int8   yes             768.8  f0d56968c96168dd
                python fractions spot check: ok
-               cuda   tc-fp16   yes             893.7  f1111e7a76825919
-               cuda   tc-int8+c yes             228.2  f1111e7a76825919
-               cuda   tc-fp16+c yes             257.5  f1111e7a76825919
-               cuda   plain     no                5.8  b60c616b5737f540
-attn q @ k^T   inputs 21422bbcc915 abad37c8d0df; exact_ops.py on cpu 283 ms, 012c3459a628c104
-               cuda   tc-int8   yes              84.2  012c3459a628c104
+               cuda   tc-fp16   yes             789.1  f0d56968c96168dd
+               cuda   tc-int8+c yes             181.0  f0d56968c96168dd
+               cuda   tc-fp16+c yes             186.4  f0d56968c96168dd
+               cuda   plain     no                5.9  64a7627a98c6cb58
+attn q @ k^T   inputs b33318a9486b c878426d8a3f; exact_ops.py on cpu 226 ms, 23a7c233c21ea51f
+               cuda   tc-int8   yes              67.8  23a7c233c21ea51f
                python fractions spot check: ok
-               cuda   tc-fp16   yes             114.1  012c3459a628c104
-               cuda   tc-int8+c yes              23.2  012c3459a628c104
-               cuda   tc-fp16+c yes              47.1  012c3459a628c104
-               cuda   plain     no                0.2  2abe284311a672ea
-attn att @ v   inputs f7c66c61c709 8c74800585ef; exact_ops.py on cpu 112 ms, 827e9d13fd74ab41
-               cuda   tc-int8   yes              33.0  827e9d13fd74ab41
+               cuda   tc-fp16   yes              69.8  23a7c233c21ea51f
+               cuda   tc-int8+c yes              11.1  23a7c233c21ea51f
+               cuda   tc-fp16+c yes              12.6  23a7c233c21ea51f
+               cuda   plain     no                0.2  3cd6216472049675
+attn att @ v   inputs b861d91f8c48 286707e140cb; exact_ops.py on cpu 174 ms, a1fbe86358947df6
+               cuda   tc-int8   yes              27.7  a1fbe86358947df6
                python fractions spot check: ok
-               cuda   tc-fp16   yes              55.0  827e9d13fd74ab41
-               cuda   tc-int8+c yes              29.9  827e9d13fd74ab41
-               cuda   tc-fp16+c yes              49.7  827e9d13fd74ab41
-               cuda   plain     no                0.2  e1e28bddc9df1899
-c_attn grad_x  inputs 634d8bff64a4 a425e652acee; exact_ops.py on cpu 73 ms, ed06e02ad36e2094
-               cuda   tc-int8   yes              18.8  ed06e02ad36e2094
+               cuda   tc-fp16   yes              30.7  a1fbe86358947df6
+               cuda   tc-int8+c yes              20.3  a1fbe86358947df6
+               cuda   tc-fp16+c yes              20.5  a1fbe86358947df6
+               cuda   plain     no                0.3  d60a33d25153b0ca
+c_attn grad_x  inputs 6674a98fb232 318c7b29b0ff; exact_ops.py on cpu 70 ms, 8c73116f69c3b1e7
+               cuda   tc-int8   yes              17.8  8c73116f69c3b1e7
                python fractions spot check: ok
-               cuda   tc-fp16   yes              22.0  ed06e02ad36e2094
-               cuda   tc-int8+c yes              15.7  ed06e02ad36e2094
-               cuda   tc-fp16+c yes              18.8  ed06e02ad36e2094
-               cuda   plain     no                0.7  27a957ae1597f009
-c_attn grad_w  inputs 29b5560dae08 0cc00f84bc46; exact_ops.py on cpu 65 ms, bb7481cff729e627
-               cuda   tc-int8   yes              21.7  bb7481cff729e627
+               cuda   tc-fp16   yes              18.4  8c73116f69c3b1e7
+               cuda   tc-int8+c yes              11.9  8c73116f69c3b1e7
+               cuda   tc-fp16+c yes              12.2  8c73116f69c3b1e7
+               cuda   plain     no                0.5  dd6d782c64d2edec
+c_attn grad_w  inputs 55e618eacf8c 6def2122617b; exact_ops.py on cpu 63 ms, 8d0964cc58116d69
+               cuda   tc-int8   yes              19.2  8d0964cc58116d69
                python fractions spot check: ok
-               cuda   tc-fp16   yes              23.4  bb7481cff729e627
-               cuda   tc-int8+c yes              13.9  bb7481cff729e627
-               cuda   tc-fp16+c yes              17.1  bb7481cff729e627
-               cuda   plain     no                0.7  57f3e0f0c1d03c06
+               cuda   tc-fp16   yes              18.9  8d0964cc58116d69
+               cuda   tc-int8+c yes              11.7  8d0964cc58116d69
+               cuda   tc-fp16+c yes              11.3  8d0964cc58116d69
+               cuda   plain     no                0.7  eaaaf00fb6ab0783
 
 exact method: every output equals exact_ops.py's
 plain bfloat16 matmul: outputs differ between devices for 0 of 9
