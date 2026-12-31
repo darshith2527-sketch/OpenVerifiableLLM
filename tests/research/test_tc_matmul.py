@@ -82,3 +82,34 @@ def test_gpu_gives_the_cpu_bytes(device):
         if kind == "fp16" and device == "mps":
             continue
         assert same(tc.tc_matmul(a.to(device), b.to(device), kind), want)
+
+
+ZERO_SUMS = {
+    # Every product is a negative zero (+0 times a negative weight). IEEE addition of only
+    # negative zeros gives -0, but a float64 matmul is not consistent about it: on an Apple M5
+    # CPU, exact_ops.py (float64 matmul + certified rounding) returned -0 for K=4 and +0 for
+    # K=1, depending on the BLAS kernel. So it is not a fixed reference for this case, and
+    # this code uses one rule everywhere: an exact sum of zero is +0.
+    "zero row, negative weights": (torch.zeros(1, 4), -torch.ones(4, 1)),
+    "negative-zero row, positive weights": (-torch.zeros(1, 4), torch.ones(4, 1)),
+    "single negative-zero product": (torch.tensor([[-0.0]]), torch.tensor([[1.0]])),
+    "cancelling terms": (torch.tensor([[1.0, -1.0]]), torch.ones(2, 1)),
+}
+
+
+@pytest.mark.parametrize("name", list(ZERO_SUMS))
+def test_an_exact_zero_sum_is_positive_zero(name):
+    a, b = (t.to(BF16) for t in ZERO_SUMS[name])
+    devices = ["cpu"] + ["mps"] * torch.backends.mps.is_available() + ["cuda"] * torch.cuda.is_available()
+    for device in devices:
+        ad, bd = a.to(device), b.to(device)
+        outs = [bm.bf16_matmul(ad, bd, backend) for backend in ("int64", "limbs") if not (backend == "int64" and device == "cuda")]
+        outs += [tc.tc_matmul(ad, bd, kind) for kind in KINDS if not (kind == "fp16" and device == "mps")]
+        for out in outs:
+            assert out.cpu().view(torch.int16).tolist() == [[0]], (device, out)
+
+
+def test_linear_zero_sum_with_negative_zero_bias_is_positive_zero():
+    x, w, bias = torch.zeros(1, 4).to(BF16), -torch.ones(1, 4).to(BF16), torch.tensor([-0.0]).to(BF16)
+    assert bm.bf16_linear(x, w, bias).view(torch.int16).tolist() == [[0]]
+    assert tc.tc_linear(x, w, bias).view(torch.int16).tolist() == [[0]]
